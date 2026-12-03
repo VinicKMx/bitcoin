@@ -10,7 +10,7 @@ signing with an all-zero aux. Running this tool twice produces identical
 output. The schema mirrors bip-0341/wallet-test-vectors.json, adapted to
 an output type whose only spend path is the script path.
 
-Two inputs reuse trees published in p2mr_construction.json (pinned
+Three inputs reuse two trees published in p2mr_construction.json (pinned
 upstream commit), so the construction and spending files cross-check
 each other:
  - p2mr_single_leaf_script_tree: a depth-0 output, spendable by anyone
@@ -24,6 +24,10 @@ not use: SIGHASH_NONE, SIGHASH_SINGLE and the three ANYONECANPAY forms.
 
 A third transaction spends a 0xfa leaf whose script is OP_RETURN, at
 depth 1, so the spend is valid only if the leaf is not executed.
+
+A fourth transaction spends another output of the depth-0 tree, this
+time with an annex, three witness elements in all, so the annex has to
+come off before the depth-0 rule applies.
 
 Usage: test/functional/tool_p2mr_spend_vectors.py [output.json]
 """
@@ -277,6 +281,16 @@ def main():
          "so the spend is valid only if the script is not executed"),
     ]
 
+    # The fourth is one tx with one input, a new output of the first group's
+    # depth-0 tree, spent with an annex. The witness has three elements, and
+    # the annex comes off before the depth-0 rule looks at the control block.
+    depth0_annex_spends = [
+        (t_single, single_tree, 0, None, None,
+         bytes([ANNEX_TAG]) + b"p2mr depth-0 annex",
+         "p2mr_single_leaf_script_tree with an annex: three witness "
+         "elements, the annex is removed and the depth-0 rule applies"),
+    ]
+
     def out_script(n):
         return CScript(bytes.fromhex("0014")
                        + sha256(f"p2mr_spending/out/{n}".encode())[:20])
@@ -363,6 +377,9 @@ def main():
                         0xfffffffb]),
         spending_group(unknown_version_spends,
                        len(spends) + len(hash_type_spends), 1),
+        spending_group(depth0_annex_spends,
+                       len(spends) + len(hash_type_spends)
+                       + len(unknown_version_spends), 1),
     ]
 
     # ---- invalid spends: one single-input tx each -------------------------
@@ -489,6 +506,16 @@ def main():
                  "implementation that follows them also rejects this spend by "
                  "the signature")
 
+    # A 65-byte signature whose last byte is 0x00. The first 64 bytes are the
+    # valid SIGHASH_DEFAULT signature, and BIP 341 accepts that hash type
+    # only in the 64-byte form.
+    invalid_case("p2mr_spend_explicit_default_hash_type", t_two,
+                 [sig + bytes([SIGHASH_DEFAULT]), script, control],
+                 "invalid hash type",
+                 "a 65-byte signature whose last byte is 0x00; the first 64 "
+                 "bytes are a valid SIGHASH_DEFAULT signature, so only the "
+                 "rule that 0x00 takes the 64-byte form rejects it")
+
     # ---- write ------------------------------------------------------------
     doc = {
         "version": 1,
@@ -500,9 +527,12 @@ def main():
                    "trees for txinIndex 3 and 4 are "
                    "p2mr_single_leaf_script_tree and "
                    "p2mr_different_version_leaves from "
-                   "p2mr_construction.json. For inputs spent without a "
-                   "signature, privkey/hashType/annex/sigMsg/sigHash are "
-                   "null. The scriptTree of txinIndex 5 in the first group "
+                   "p2mr_construction.json, and the fourth group also "
+                   "reuses p2mr_single_leaf_script_tree. For inputs spent "
+                   "without a "
+                   "signature, privkey/hashType/sigMsg/sigHash are null, and "
+                   "annex is null unless the input carries one. The "
+                   "scriptTree of txinIndex 5 in the first group "
                    "is 128 arrays deep, which puts this file at a JSON "
                    "nesting depth of 135, past the default depth limit of "
                    "some parsers (serde_json's is 128).",

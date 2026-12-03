@@ -180,7 +180,7 @@ BOOST_AUTO_TEST_CASE(p2mr_spending)
     // ---- valid spends ----------------------------------------------------
     const UniValue& groups{root["scriptPathSpending"]};
     BOOST_REQUIRE(groups.isArray());
-    BOOST_REQUIRE_EQUAL(groups.size(), 3U);
+    BOOST_REQUIRE_EQUAL(groups.size(), 4U);
     for (size_t gi{0}; gi < groups.size(); ++gi) {
         const UniValue& group{groups[gi]};
         const CMutableTransaction mtx{decode_tx(group["auxiliary"]["fullySignedTx"].get_str())};
@@ -279,7 +279,7 @@ BOOST_AUTO_TEST_CASE(p2mr_spending)
 
     const UniValue& invalid{root["invalidSpending"]};
     BOOST_REQUIRE(invalid.isArray());
-    BOOST_REQUIRE_EQUAL(invalid.size(), 10U);
+    BOOST_REQUIRE_EQUAL(invalid.size(), 11U);
     for (size_t i{0}; i < invalid.size(); ++i) {
         const UniValue& tv{invalid[i]};
         const std::string id{tv["id"].get_str()};
