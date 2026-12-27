@@ -115,7 +115,8 @@ jobs:
     # one for the branch push and one for the pull request.
     # This can be avoided by setting SKIP_BRANCH_PUSH=true as a custom env variable
     # in Github repository settings.
-    if: &PULL_FILTER ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' }}
+    # Native macOS runners are scarce. Keep cross-builds on fork pushes.
+    if: ${{ (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request') && (github.repository != 'VinicKMx/bitcoin' || github.event_name != 'push' || vars.RUN_NATIVE_MACOS == 'true') }}
 
     timeout-minutes: 120
 
@@ -196,7 +197,7 @@ jobs:
     name: ${{ matrix.job-name }}
     runs-on: windows-2025-vs2026
 
-    if: *PULL_FILTER
+    if: &PULL_FILTER ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' }}
 
     env:
       PYTHONUTF8: 1
@@ -460,6 +461,7 @@ jobs:
           if-no-files-found: error
 
   macos-cross-arm64-native:
+    if: ${{ (github.repository != 'VinicKMx/bitcoin' || github.event_name != 'push' || vars.RUN_NATIVE_MACOS == 'true') }}
     name: 'macOS arm64, test cross-built'
     needs: [macos-cross-arm64, record-frozen-commit]
     runs-on: ${{ github.repository == 'bitcoin/bitcoin' && 'warp-macos-26-arm64-6x' || 'macos-26' }}
